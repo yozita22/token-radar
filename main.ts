@@ -71,7 +71,23 @@ function copyDir(from: string, to: string): string[] {
 }
 
 const dashFiles = copyDir(join(here, 'dashboard'), join(out, 'dashboard'));
-const shots = copyDir(join(here, 'screenshots'), join(out, 'screenshots'));
+let shots = copyDir(join(here, 'screenshots'), join(out, 'screenshots'));
+if (shots.length < 3) {
+  // Fallback: the screenshots also ship as base64 text (screenshots-b64/*.b64.txt)
+  // because the upload path used for this repo accepts UTF-8 text only; decode
+  // them byte-for-byte into /output/screenshots when no PNGs are present.
+  const b64Dir = join(here, 'screenshots-b64');
+  if (existsSync(b64Dir)) {
+    mkdirSync(join(out, 'screenshots'), { recursive: true });
+    shots = [];
+    for (const name of readdirSync(b64Dir).sort()) {
+      if (!name.endsWith('.b64.txt')) continue;
+      const png = `${name.slice(0, -'.b64.txt'.length)}.png`;
+      writeFileSync(join(out, 'screenshots', png), Buffer.from(readFileSync(join(b64Dir, name), 'utf8'), 'base64'));
+      shots.push(png);
+    }
+  }
+}
 if (shots.length < 3) {
   fail(`screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view`);
 }
